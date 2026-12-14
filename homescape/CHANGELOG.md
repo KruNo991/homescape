@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0
+
+- **Start from a floor plan** (beta, [#23](https://github.com/muratozturkdev/homescape/pull/23),
+  [#24](https://github.com/muratozturkdev/homescape/pull/24)): a picture, SVG or PDF of a floor plan becomes rooms, walls,
+  doors and windows in four steps (image, scale, detect, review), with corrections in a 2D workspace and rooms linked to
+  Home Assistant areas. Nothing is added until you generate the floor, one undo removes it, and the file never leaves
+  your browser. Guide: [docs/floor-plan-import.md](https://github.com/muratozturkdev/homescape/blob/main/docs/floor-plan-import.md).
+- **Meters or feet** ([#21](https://github.com/muratozturkdev/homescape/pull/21)): a units setting in the language menu
+  (Automatic follows Home Assistant, else the browser's region). Sizes, heights and areas follow it, and room sizes can
+  be typed in either system (3.81 m, 381 cm, 12' 6", 12.5 ft).
+- **Door width** ([#22](https://github.com/muratozturkdev/homescape/pull/22)): a hinged door can be 0.6 to 1.2 m wide.
+- **Try devices before connecting them** ([#26](https://github.com/muratozturkdev/homescape/issues/26)): in view mode a
+  click turns an unbound light, plug, fan, TV, speaker or cover on and off, on that screen only.
+- **No more blank pages**: an error shows a recovery screen with reload, the plan history and a download of all homes;
+  a browser that cannot draw 3D says so, and so does one that cannot start the app at all.
+- **Plan files are checked before they are imported**: a damaged file is refused and changes nothing, and a single plan
+  exported by an older version is brought up to date.
+- Street life no longer breaks when a child picks the next game at the playground
+  ([#20](https://github.com/muratozturkdev/homescape/pull/20)).
+- Building Homescape needs Node.js 22.13 or newer.
+
 ## 0.5.0
 
 - **Garden lights** ([#17](https://github.com/muratozturkdev/homescape/pull/17)): mushroom, contemporary LED, tiered and
