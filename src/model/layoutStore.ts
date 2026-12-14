@@ -641,20 +641,17 @@ export const useLayout = create<LayoutState>()(
   ),
 )
 
-/** Exports the plan as a JSON file (backup and sharing). */
+/**
+ * Exports the plan as a JSON file (backup and sharing). `schema` is the plan format, so an import can migrate it or refuse
+ * a newer one (ha/planSync.ts > importPlanFile reads these files); older versions of the app ignore it.
+ */
 export function exportLayout() {
   const layout = useLayout.getState().layout
   if (!layout) return
-  const blob = new Blob([JSON.stringify(layout, null, 2)], { type: 'application/json' })
+  const blob = new Blob([JSON.stringify({ ...layout, schema: STORE_VERSION }, null, 2)], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = 'homescape-plan.json'
   a.click()
   URL.revokeObjectURL(a.href)
-}
-
-export async function importLayout(file: File) {
-  const data = JSON.parse(await file.text()) as Layout
-  if (data?.version !== 1 || !Array.isArray(data.levels)) throw new Error(t('This file is not a Homescape plan.'))
-  useLayout.getState().setLayout(data)
 }

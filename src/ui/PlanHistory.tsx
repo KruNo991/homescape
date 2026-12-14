@@ -15,6 +15,15 @@ export default function PlanHistory() {
   return open ? <Window /> : null
 }
 
+/** Homes, rooms and items of a copy; null for a damaged copy, which is listed without counts instead of breaking the list */
+function sizeOf(homes: PlanCopy['homes']) {
+  try {
+    return planSize(homes)
+  } catch {
+    return null
+  }
+}
+
 function Window() {
   const [copies, setCopies] = useState<PlanCopy[] | null>(null)
   const [ask, setAsk] = useState<number | null>(null)
@@ -36,7 +45,8 @@ function Window() {
     close()
   }
   return createPortal(
-    <div className="fixed inset-0 z-[70] grid place-items-center bg-black/30 p-4" onClick={close}>
+    // grid-cols-1 (minmax(0, 1fr)): an auto track would grow to the unwrapped width of the truncated rows on phones
+    <div className="fixed inset-0 z-[70] grid grid-cols-1 place-items-center bg-black/30 p-4" onClick={close}>
       <div id="plan-history" role="dialog" aria-label={t('Plan history')} className="glass flex max-h-[80dvh] w-full max-w-[460px] flex-col rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 pb-3 pt-4">
           <div className="flex items-center gap-3">
@@ -52,17 +62,22 @@ function Window() {
             <X size={16} />
           </button>
         </div>
-        <div className="grid gap-1.5 overflow-y-auto px-3 py-3">
+        <div className="grid grid-cols-1 gap-1.5 overflow-y-auto px-3 py-3">
           {copies?.length === 0 && <p className="px-2 py-3 text-[13px] text-ink-3">{t('No copies yet.')}</p>}
           {copies?.map((c, i) => {
-            const n = planSize(c.homes)
+            const n = sizeOf(c.homes)
             const when = new Date(c.at)
             return (
               <div key={`${c.where}-${c.at}-${i}`} data-plan-backup={c.where} className="flex items-center gap-3 rounded-xl bg-surface-2 px-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-semibold text-ink">{Number.isNaN(when.getTime()) ? c.at : when.toLocaleString(currentLang(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
                   <p className="truncate text-[11.5px] text-ink-3">
-                    {tn(n.homes, '{count} home', '{count} homes')} · {tn(n.rooms, '{count} room', '{count} rooms')} · {tn(n.items, '{count} item', '{count} items')} · {c.where === 'ha' ? 'Home Assistant' : t('This browser')}
+                    {n && (
+                      <>
+                        {tn(n.homes, '{count} home', '{count} homes')} · {tn(n.rooms, '{count} room', '{count} rooms')} · {tn(n.items, '{count} item', '{count} items')} ·{' '}
+                      </>
+                    )}
+                    {c.where === 'ha' ? 'Home Assistant' : t('This browser')}
                   </p>
                 </div>
                 <button

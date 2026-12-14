@@ -18,6 +18,35 @@
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      Before the app draws anything (a browser too old for it, a file that did not load) an error would leave a blank page
+      (GitHub issue #27): say so, with the browser's message for a bug report. Once the app shows, ui/Recovery.tsx takes over.
+      Plain English: the translations are part of the app that did not start.
+    -->
+    <script>
+      (function () {
+        function show(detail) {
+          var root = document.getElementById('root')
+          if (!root || root.childElementCount) return
+          root.innerHTML =
+            '<div id="boot-failed" role="alert" style="font:15px/1.5 system-ui,sans-serif;max-width:460px;margin:15vh auto;padding:0 16px;color:#1d2340">' +
+            '<b>Homescape could not start in this browser.</b>' +
+            '<p>Update the browser or the Home Assistant app, or open Homescape in another browser.</p>' +
+            '<p style="font:12px ui-monospace,monospace;color:#6b7290;overflow-wrap:anywhere"></p></div>'
+          root.querySelector('p:last-child').textContent = detail || ''
+        }
+        window.__homescapeBootFailed = show
+        window.addEventListener('error', function (e) {
+          show(e.message)
+        })
+        window.addEventListener('unhandledrejection', function (e) {
+          show(e.reason && e.reason.message ? e.reason.message : String(e.reason))
+        })
+      })()
+    </script>
+    <script nomodule>
+      window.__homescapeBootFailed('This browser does not run modern JavaScript (modules).')
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -207,6 +207,108 @@ const reloadWith = async (p, r) => {
   ok(file.kind === 'homescape-homes' && remoteRooms(file).includes('In the file'), `All homes download as one file (${dl.suggestedFilename()})`)
 }
 
+// --- Plan files: a file the scene cannot draw never replaces the plan; older files are migrated, newer ones refused ---
+const filePlan = (extra = {}) => ({
+  version: 1,
+  levels: [
+    {
+      id: 'lvl-f',
+      name: '',
+      rooms: [{ id: 'room-f', name: 'From the file', x: 0, z: 0, w: 4, d: 4, floor: 'wood', areaId: null }],
+      items: [{ id: 'it-ftv', kind: 'tv', x: 2, z: 0.4, rot: 0 }],
+    },
+  ],
+  ...extra,
+})
+/**
+ * Picks a file in the Edit toolbar's import field; returns the notice shown. The same text set again does not restart the
+ * toast's timer, so it waits for the last toast to close first: otherwise a repeated message can vanish before it is read.
+ */
+const importFile = async (p, body) => {
+  await p.waitForSelector('[role="status"]', { state: 'detached', timeout: 6000 }).catch(() => {})
+  await p.setInputFiles('#layout-import', { name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)) })
+  await p.waitForSelector('[role="status"]', { timeout: 3000 }).catch(() => {})
+  await p.waitForTimeout(200)
+  return p.evaluate(() => document.querySelector('[role="status"]')?.textContent ?? '')
+}
+const itemKinds = (p) => p.evaluate(() => window.__homescape.getState().layout.layout.levels[0].items.map((i) => `${i.kind}:${i.variant ?? ''}`))
+const NOT_PLAN = 'This file is not a Homescape plan.'
+{
+  const p = await device()
+  await addRoom(p, 'Mine', 20)
+  await H(p, 'setMode', 'edit')
+  const msg = await importFile(p, 'Not JSON at all {')
+  ok(msg.includes(NOT_PLAN) && !/JSON|token|position/.test(msg) && (await rooms(p)).includes('Mine'), `A file that is not JSON gets a friendly message and the plan stays ("${msg}")`)
+  const spoilers = {
+    'rooms not a list': (f) => (f.levels[0].rooms = null),
+    'a coordinate as text': (f) => (f.levels[0].rooms[0].x = '0'),
+    'a room without size': (f) => (f.levels[0].rooms[0].w = 0),
+    'an unknown floor': (f) => (f.levels[0].rooms[0].floor = 'lava'),
+    'an unknown item kind': (f) => (f.levels[0].items[0].kind = 'spaceship'),
+    'an item without a position': (f) => (f.levels[0].items[0].x = null),
+    'extra entities not a list': (f) => (f.levels[0].items[0].extras = 'light.a'),
+    'no floors': (f) => (f.levels = []),
+    'a broken plan in an all-homes file': (f) => {
+      f.levels[0].items = 'none'
+      return { kind: 'homescape-homes', schema: 8, homes: [{ id: 'h-f', name: 'Broken', layout: f }] }
+    },
+  }
+  const refused = []
+  for (const [what, spoil] of Object.entries(spoilers)) {
+    const f = filePlan()
+    const out = spoil(f)
+    const body = out?.kind ? out : f
+    if ((await importFile(p, body)).includes(NOT_PLAN) && (await rooms(p)).includes('Mine')) refused.push(what)
+  }
+  const all = Object.keys(spoilers)
+  ok(refused.length === all.length, `A malformed plan file is refused with a friendly message and the plan stays (${refused.length}/${all.length}; not refused: ${all.filter((w) => !refused.includes(w)).join(', ') || 'none'})`)
+  const newer = [await importFile(p, filePlan({ schema: 99 })), await importFile(p, filePlan({ version: 2 }))]
+  ok(newer.every((m) => m.includes('newer version')) && (await rooms(p)).includes('Mine'), 'A plan file from a newer version is refused')
+  const plain = await importFile(p, filePlan())
+  const kinds = await itemKinds(p)
+  ok(plain.includes('Plan imported.') && (await rooms(p)).join() === 'From the file', `A single-plan export without a schema (older versions) imports ("${plain}")`)
+  ok(kinds.join() === 'tv:', `A file of unknown age gets no steps of development builds: its standing TV stays one item (${kinds.join(', ')})`)
+  await importFile(p, filePlan({ schema: 3 }))
+  const migrated = await itemKinds(p)
+  ok(migrated.includes('tv:stand') && migrated.some((k) => k.startsWith('tvUnit')), `An older single-plan export is migrated on import (schema 3: ${migrated.join(', ')})`)
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button[title="Export the plan (JSON)"]')])
+  const { readFileSync } = await import('node:fs')
+  const file = JSON.parse(readFileSync(await dl.path(), 'utf8'))
+  ok(Number.isInteger(file.schema) && file.schema >= 8 && file.levels?.[0]?.rooms?.[0]?.name === 'From the file', `An exported plan says its format (schema ${file.schema})`)
+  const again = await importFile(p, file)
+  const kept = await p.evaluate(() => 'schema' in window.__homescape.getState().layout.layout)
+  ok(again.includes('Plan imported.') && !kept, 'An exported plan imports again; the schema stays in the file, not in the plan')
+}
+
+// --- A plan the scene cannot draw: a recovery screen instead of a blank page, and the copy kept before an import ---
+{
+  const p = await device()
+  await addRoom(p, 'Before import', 20)
+  await H(p, 'setMode', 'edit')
+  await importFile(p, filePlan())
+  const n = errors.length
+  await p.evaluate(() => {
+    const s = window.__homescape.getState().layout
+    const lay = JSON.parse(JSON.stringify(s.layout))
+    lay.levels[0].items.push({ id: 'it-bad', kind: 'spaceship', x: 1, z: 1, rot: 0 })
+    s.setLayout(lay)
+  })
+  const seen = (state, timeout) => p.waitForSelector('#recovery', { state, timeout }).then(() => true, () => false)
+  ok(await seen('visible', 5000), 'A plan the scene cannot draw shows the recovery screen instead of a blank page')
+  await p.reload()
+  ok(await seen('visible', 15000), 'After a reload the recovery screen comes back: the saved plan was left alone')
+  await p.click('#recovery-history')
+  await p.waitForSelector('#plan-history')
+  const restore = p.locator('[data-plan-backup] button').first()
+  await restore.click()
+  await restore.click()
+  const gone = await seen('detached', 10000)
+  await p.waitForTimeout(800)
+  ok(gone && (await rooms(p)).includes('Before import'), 'Restoring the copy kept before the import from the recovery screen brings the app back')
+  // The crash above reports its own error; any other error still fails the run
+  errors.push(...errors.splice(n).filter((m) => !/reading 'size'/.test(m)))
+}
+
 // --- Inside the Home Assistant frontend: its connection is used, the app stores no login ---
 {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 820 }, locale: 'en-US' })
@@ -246,6 +348,33 @@ const reloadWith = async (p, r) => {
   ok(state.ids.includes('light.ha_lamp'), `Inside Home Assistant the app uses the frontend's connection (${state.ids.length} entities, no sign-in)`)
   ok(state.lang === 'de', `Inside Home Assistant the language follows the Home Assistant user (${state.lang})`)
   ok(!state.auth, 'Inside Home Assistant the app stores no login token')
+}
+
+// --- A browser that cannot run the app (GitHub issue #27): never a blank page ---
+{
+  // No 3D at all (no WebGL, a blocked graphics driver): the recovery screen says so, not that the plan is broken
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 820 }, locale: 'en-US' })
+  await ctx.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return /webgl/.test(type) ? null : get.call(this, type, ...rest)
+    }
+  })
+  const p = await ctx.newPage()
+  await p.goto(BASE)
+  const shown = await p.waitForSelector('#recovery', { timeout: 15000 }).then(() => true, () => false)
+  const text = shown ? await p.locator('#recovery').innerText() : ''
+  ok(shown && text.includes('3D is not available in this browser'), `Without WebGL the recovery screen says that 3D is not available (${text.split('\n')[0]})`)
+  await ctx.close()
+  // The app's code does not load (an old browser, a lost connection): the page itself says so, with the browser's message
+  const ctx2 = await b.newContext({ viewport: { width: 1280, height: 820 }, locale: 'en-US' })
+  const q = await ctx2.newPage()
+  await q.route(/\/src\/boot\.tsx/, (route) => route.abort())
+  await q.goto(BASE)
+  const failed = await q.waitForSelector('#boot-failed', { timeout: 15000 }).then(() => true, () => false)
+  const message = failed ? await q.locator('#boot-failed').innerText() : ''
+  ok(failed && message.includes('Homescape could not start in this browser'), `When the app's code cannot load the page says so instead of staying blank (${message.split('\n').pop()})`)
+  await ctx2.close()
 }
 
 ok(errors.length === 0, `No page errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`)

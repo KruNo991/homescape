@@ -5,6 +5,7 @@ import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/500.css'
 import './index.css'
 import App from './App.tsx'
+import Recovery from './ui/Recovery'
 
 // Developer labs (src/dev): #characters shows only the people (HumanLab), #pets the cat, dog, visitors and their props
 // (PetLab), #sounds every sound (SoundLab)
@@ -23,7 +24,10 @@ createRoot(document.getElementById('root')!).render(
         <Lab />
       </Suspense>
     ) : (
-      <App />
+      // A rendering error shows a recovery screen instead of a blank page (ui/Recovery.tsx)
+      <Recovery>
+        <App />
+      </Recovery>
     )}
   </StrictMode>,
 )

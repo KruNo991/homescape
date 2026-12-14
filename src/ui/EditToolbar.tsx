@@ -2,7 +2,7 @@ import { DoorOpen, Download, Eraser, MousePointer2, Redo2, SquareDashed, SquareD
 import { useEffect, useRef, useState } from 'react'
 import { useHa } from '@/ha/store'
 import { connectRooms } from '@/model/doors'
-import { importPlanFile } from '@/ha/planSync'
+import { importPlanFile, PlanFileError } from '@/ha/planSync'
 import { activeLevel, exportLayout, useLayout } from '@/model/layoutStore'
 import { useView } from '@/scene/camera'
 import { t, tn } from '@/i18n'
@@ -102,7 +102,9 @@ export default function EditToolbar() {
               useView.getState().request({ kind: 'house' })
               notice(t('Plan imported.'))
             } catch (err) {
-              notice(err instanceof Error ? err.message : t('Could not read the file.'))
+              // Only our own messages reach the user; anything else is a bug, logged for the console
+              if (!(err instanceof PlanFileError)) console.error('Plan import failed', err)
+              notice(err instanceof PlanFileError ? err.message : t('Could not read the file.'))
             }
           }}
         />

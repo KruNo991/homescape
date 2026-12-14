@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { isAmericanLayout } from '@/demo/american'
 import { t } from '@/i18n'
-import { activeHomeId, homesOf, importLayout, migrateLayout, STORE_VERSION, useLayout, type HomeEntry } from '@/model/layoutStore'
+import { activeHomeId, homesOf, migrateLayout, STORE_VERSION, useLayout, type HomeEntry } from '@/model/layoutStore'
 import { usePlacement } from '@/model/placement'
+import { readPlanFile } from '@/model/planFile'
 import type { Layout } from '@/model/types'
 import { useView } from '@/scene/camera'
 import { useHa } from './store'
@@ -43,7 +44,12 @@ const META_KEY = 'homescape-sync'
 const BACKUP_KEY = 'homescape-sync-backup'
 /** Former name of BACKUP_KEY, moved over once (migrateBackupKey) */
 const OLD_BACKUP_KEY = 'homescape-sync-yedek'
-/** Plans written before `schema` existed have this format */
+/**
+ * Plans written without `schema` (in Home Assistant before it existed, and plan files exported by exportLayout before it
+ * wrote one) count as this format, the one of the first public release. Only earlier development builds saved older
+ * formats, and their steps (interior doors, TV units, the main entity) would change a newer plan whose user removed a door
+ * or picked the main entity by hand, so a plan of unknown age does not get them.
+ */
 const FIRST_SCHEMA = 5
 /** Ids created within this many ms count as "set up in one go" */
 const FRESH_MS = 120_000
@@ -169,7 +175,8 @@ export const planSize = (homes: SyncHome[]) => ({
   rooms: levelsOf(homes).reduce((a, l) => a + l.rooms.length, 0),
   items: levelsOf(homes).reduce((a, l) => a + l.items.length, 0),
 })
-const hasContent = (homes: SyncHome[]) => levelsOf(homes).some((l) => l.rooms.length || l.items.length)
+// Tolerates a damaged plan: keepBackup must still keep it (the recovery screen restores a copy over it)
+const hasContent = (homes: SyncHome[]) => levelsOf(homes).some((l) => l?.rooms?.length || l?.items?.length)
 
 /** All ids created in one go: the plan was generated, nobody worked on it */
 function looksGenerated(homes: SyncHome[]) {
@@ -462,14 +469,34 @@ export function exportHomes() {
   URL.revokeObjectURL(a.href)
 }
 
-/** Opens a file saved by exportHomes (all homes) or exportLayout (one plan) */
+/** A plan file that cannot be opened; its message is meant for the user */
+export class PlanFileError extends Error {}
+
+/**
+ * Opens a file saved by exportHomes (all homes) or exportLayout (one plan). Nothing changes unless the whole file reads as
+ * a plan the scene can draw (model/planFile.ts); a file from a newer version is refused. Plans are brought up to this
+ * version's format from the file's `schema` (FIRST_SCHEMA when it has none), and what was here is kept as a copy first.
+ */
 export async function importPlanFile(file: File) {
-  const data = JSON.parse(await file.text()) as { kind?: string; schema?: number; homes?: SyncHome[] }
-  if (data?.kind !== 'homescape-homes') return importLayout(file)
-  const schema = data.schema ?? FIRST_SCHEMA
-  if (schema > STORE_VERSION) throw new Error(t('This file was saved by a newer version of Homescape.'))
-  if (!Array.isArray(data.homes) || !data.homes.length) throw new Error(t('This file is not a Homescape plan.'))
-  restorePlan({ homes: data.homes, schema })
+  let text: string
+  try {
+    text = await file.text()
+  } catch {
+    throw new PlanFileError(t('Could not read the file.'))
+  }
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new PlanFileError(t('This file is not a Homescape plan.'))
+  }
+  const read = readPlanFile(data)
+  if (read.kind === 'newer') throw new PlanFileError(t('This file was saved by a newer version of Homescape.'))
+  if (read.kind === 'invalid') throw new PlanFileError(t('This file is not a Homescape plan.'))
+  const schema = read.schema ?? FIRST_SCHEMA
+  if (read.kind === 'homes') return restorePlan({ homes: read.homes, schema })
+  keepBackup(localHomes())
+  useLayout.getState().setLayout(migrateLayout(read.layout, schema))
 }
 
 /** Changes that are not hand edits (the plan generated on first start): true while one runs */
