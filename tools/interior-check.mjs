@@ -436,6 +436,67 @@ await p.evaluate((room) => {
   window.__homescape.getState().layout.deleteRoom(room)
   window.__homescape.select(null)
 }, r.room)
+// --- Unbound devices (GitHub issue #26): in view mode a click switches an unbound lamp or fan on and off on this screen
+// only; the lamp lights the room, the plan does not change, and a bound item is not affected ---
+{
+  const t0 = await p.evaluate(() => {
+    const s = window.__homescape.getState().layout
+    window.__homescape.setMode('edit')
+    const room = s.addRoom({ name: 'Unbound test', floor: 'wood', x: 400, z: 0, w: 4, d: 4 })
+    const lamp = s.addItem('floorLamp', 401.2, 2, 0)
+    const fan = s.addItem('fan', 403, 2.6, 0)
+    window.__homescape.select(null)
+    window.__homescape.setMode('view')
+    window.__homescape.focusRoom(room)
+    return { room, lamp, fan }
+  })
+  await p.waitForTimeout(1500)
+  const local = () => p.evaluate(() => window.__homescape.localDevices())
+  const lampLight = async () => (await p.evaluate(() => window.__homescape.roomLights())).some((l) => Math.hypot(l.pos[0] - 401.2, l.pos[2] - 2) < 0.6)
+  const snapshot = () => p.evaluate((ids) => JSON.stringify(window.__homescape.getState().layout.layout.levels.flatMap((l) => l.items.filter((i) => ids.includes(i.id)))), [t0.lamp, t0.fan])
+  const before = await snapshot()
+  const darkFirst = !(await lampLight())
+  const at = (x, y, z) => p.evaluate(([x, y, z]) => window.__homescape.project(x, y, z), [x, y, z])
+  const lampAt = await at(401.2, 1.55, 2)
+  await p.mouse.click(lampAt.x, lampAt.y)
+  await p.waitForTimeout(500)
+  const on1 = await local()
+  const lit = await lampLight()
+  const noCard = !(await p.evaluate(() => window.__homescape.getState().layout.selection))
+  await p.screenshot({ path: 'shots/interior-unbound-lamp.png' })
+  const fanAt = await at(403, 0.9, 2.6)
+  await p.mouse.click(fanAt.x, fanAt.y)
+  await p.waitForTimeout(400)
+  const on2 = await local()
+  await p.mouse.click(lampAt.x, lampAt.y)
+  await p.waitForTimeout(500)
+  const on3 = await local()
+  const darkAgain = !(await lampLight())
+  const same = (await snapshot()) === before
+  ok(darkFirst && on1[t0.lamp] && lit && noCard && on2[t0.fan] && !on3[t0.lamp] && on3[t0.fan] && darkAgain && same,
+    `In view mode a click switches an unbound lamp and fan on and off here only: the lamp lights the room, no card opens, the plan does not change (dark ${darkFirst}, on ${Boolean(on1[t0.lamp])}, lit ${lit}, no card ${noCard}, fan ${Boolean(on2[t0.fan])}, off ${!on3[t0.lamp]}, dark again ${darkAgain}, plan unchanged ${same})`)
+  // The card of an unbound lamp says so; in edit mode a click selects it as before
+  await p.evaluate((id) => window.__homescape.select({ type: 'item', id }), t0.lamp)
+  await p.waitForTimeout(300)
+  const hint = await p.locator('text=Until then, a click in view mode turns it on and off on this screen only.').isVisible()
+  await p.evaluate(() => {
+    window.__homescape.select(null)
+    window.__homescape.setMode('edit')
+  })
+  await p.waitForTimeout(800)
+  // Edit mode moves the camera: aim again
+  const lampEdit = await at(401.2, 1.55, 2)
+  await p.mouse.click(lampEdit.x, lampEdit.y)
+  await p.waitForTimeout(400)
+  const selected = await p.evaluate(() => window.__homescape.getState().layout.selection)
+  const fanStill = (await local())[t0.fan]
+  ok(hint && selected?.id === t0.lamp && fanStill, `The card of an unbound lamp tells about it; in edit mode a click selects the lamp (hint ${hint}, selected ${selected?.id === t0.lamp}, fan still on ${Boolean(fanStill)})`)
+  await p.evaluate((room) => {
+    window.__homescape.select(null)
+    window.__homescape.getState().layout.deleteRoom(room)
+  }, t0.room)
+}
+
 ok(errors.length === 0, `No page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`)
 await b.close()
 console.log(failures ? `${failures} checks failed` : 'All checks passed')

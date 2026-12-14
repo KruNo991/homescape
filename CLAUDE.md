@@ -55,7 +55,7 @@ npm run perf            # performance: fps idle and while rotating, main thread 
 npm run check           # all regression suites below (dev server must be running)
 npm run check:controls  # camera (rotate by default, right drag and Space pan, hand mode), editing, placement, item search (types, English names), the sectional sofa card, the floor plan tools: 65 checks
 npm run check:world     # homes, floors, outdoor walls, View clickability, quick pill (position, touch, one thing at a time), Dashboard (layout, animation), search, walk (walls, stairs, sun without leaks), garage door, home flight, tablet panel, fullscreen guide, home screen app, room names on and off: 51 checks
-npm run check:interior  # cabinet interiors and doors, the tall kitchen cabinet's types, screens and the TV film, people moving, pressing devices, watching TV, the counter sink, routes, pets roaming: 26 checks
+npm run check:interior  # cabinet interiors and doors, the tall kitchen cabinet's types, screens and the TV film, people moving, pressing devices, watching TV, the counter sink, routes, pets roaming, unbound devices switched on and off here only: 28 checks
 npm run check:outdoor   # ground surfaces and road markings, rotating roads, street furniture rules, street lamp light: 34 checks
 npm run check:pets      # cat and dog: placement, doors, reactions, sleep, passing animals: 24 checks
 npm run check:sound     # offline level of every sound, sound menu and categories, unlocking, loops, state change sounds, footsteps and muffling, settings: 23 checks
@@ -378,6 +378,7 @@ All HA access goes through the `HaSource` interface: `subscribe`, `callService`,
   - During placement or room drawing the left button belongs to the scene (the camera ignores it); the camera works with the right button, the wheel and the keyboard.
   - Click vs drag: selection happens only in `onClick` and only when `e.delta <= DRAG_PX` (4 px). Panning or rotating the camera and releasing never selects or deselects anything.
   - A room moves by dragging its floor only if it is **already selected** and in Edit mode. Dragging an unselected floor pans the camera.
+- **Unbound devices** (`model/localDevices.ts`, GitHub issue #26): in View mode (and in walk mode under the crosshair) a click switches an unbound light, plug, fan, TV, speaker or cover on and off on this screen only, to try a plan before anything is connected. `localDomain(item)` is the item's first bindable domain when it can be switched (`light`, `switch`, `fan`, `humidifier`, `media_player`, `cover`; never a bound item, a street lamp or a solar garden light, which turn on by themselves at night); a switched on item gets a local entity (`localEntity`) that `Scene > Levels` and `computeRoomLights` use like a real one. Nothing is stored, synced or sent: it lasts until a reload, switching off removes it, and a bound entity takes over. Cabinets keep opening on a click. The item's View card says so. Test hook `localDevices()`; test `npm run check:interior`.
   - Items drag directly in Edit; moving and history start once the pointer moves 4 px. The camera is off while dragging.
   - While Space is held, items, rooms, handles and tools receive no events; the camera pans even over an item.
   - Double click: focus a room or item; double click on empty ground: the whole home.

@@ -17,6 +17,7 @@ import { OPENS } from '@/model/containers'
 import { railEdges, stairwellsOf } from '@/model/stairwell'
 import { ACTIVE_LEVEL, buildColliders, EYE, indoorAt, resolve, RUN, spawnPoint, stairHeight, touchInput, useFps, WALK } from './fps'
 import { quickTarget } from '@/ui/quickState'
+import { isLocalOn, localDomain, toggleLocal } from '@/model/localDevices'
 
 /*
  * First person walk controller: walk through the home at eye level and control it, like in a game. While on, the orbit
@@ -130,6 +131,8 @@ function FpsRig() {
       if (target) void toggle(target)
       // Cabinet, drawer: opens and closes the door
       else if (OPENS(it.kind)) useBins.getState().toggle(it.id)
+      // An unbound light, plug, fan, TV or cover: on and off here only (model/localDevices.ts)
+      else if (localDomain(it)) toggleLocal(it)
       else details()
     }
     const details = () => {
@@ -316,6 +319,7 @@ function FpsRig() {
       const shown = e ?? quickTarget(undefined, related)
       if (it && shown) useFps.getState().setAim({ itemId: it.id, name: itemName(it, e), state: itemStateLabel(it, shown), toggle: Boolean(quickTarget(e, related)) })
       else if (bin && first!.distance < 2.5) useFps.getState().setAim({ itemId: bin.id, name: itemName(bin, undefined), state: useBins.getState().open[bin.id] ? t('Open') : t('Closed'), toggle: true })
+      else if (it && localDomain(it)) useFps.getState().setAim({ itemId: it.id, name: itemName(it, undefined), state: isLocalOn(it) ? t('On') : t('Off'), toggle: true })
       else useFps.getState().setAim(null)
     }
 

@@ -9,6 +9,7 @@ import { openNeighbors } from '@/model/walls'
 import { isStreetRoom, onStreet } from '@/model/apartment'
 import { STREET_LAMP_AUTO } from './kit/palette'
 import { DEFAULT_Y } from './kit/registry'
+import { localEntity } from '@/model/localDevices'
 
 /*
  * Room lights: light must not pass through walls, and a light in the hallway should light a large area. three.js point
@@ -428,7 +429,7 @@ function outdoorRegion(level: Level, cx: number, cz: number, range: number, open
  * exterior doors give daylight. street: how far below the level its street is drawn (m; a flat, model/apartment.ts): lamps
  * standing on the street (onStreet) shine from down there, on the street only, with their height range lowered too.
  */
-export function computeRoomLights(level: Level, entities: Record<string, HassEntity>, night: boolean, sky?: SkyLight, street = 0): RoomLight[] {
+export function computeRoomLights(level: Level, entities: Record<string, HassEntity>, night: boolean, sky?: SkyLight, street = 0, local: Record<string, true> = {}): RoomLight[] {
   // drop: how far below the level the light is (m)
   const out: (RoomLight & { power: number; drop?: number })[] = []
   const dropOf = (it: Item) => (street && onStreet(level.rooms, it) ? street : 0)
@@ -481,7 +482,8 @@ export function computeRoomLights(level: Level, entities: Record<string, HassEnt
   }
 
   for (const it of level.items) {
-    const e = it.entityId ? entities[it.entityId] : undefined
+    // An unbound item switched on here has a local entity (model/localDevices.ts)
+    const e = it.entityId ? entities[it.entityId] : localEntity(it, local)
     const spec = SPEC[it.kind]
     if (spec) {
       // A street lamp or a solar garden light without a linked entity turns on by itself at night

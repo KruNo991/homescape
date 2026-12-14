@@ -22,6 +22,7 @@ interface Window {
     setEntity: (e: { entity_id: string; state: string; attributes: Record<string, unknown>; last_changed?: string }) => boolean
     /** The room's walls (model/walls.ts): key (neighbor room id or side), length, state, whether its run is drawn half, and the items that go when it is left out */
     walls: (roomId: string) => Promise<{ key: string; neighbor: string | null; side: string; length: number; state: 'wall' | 'half' | 'open'; open: boolean; half: boolean; items: string[]; at: { x: number; z: number } | null }[]>
+    localDevices: () => Record<string, true>
     roomLights: () => Promise<{ pos: number[]; range: number; type: number; color: string; rects: { x: number; z: number; w: number; d: number }[] }[]>
     /** Sun and ambient light (scene/Scene.tsx > Lights): direction to the sun, intensities, walk and indoor mix */
     lighting: () => Promise<{ sunDir: number[]; sunI: number; hemiI: number; fps: number; indoor: number }>

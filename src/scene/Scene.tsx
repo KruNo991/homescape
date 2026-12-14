@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { SoundScape } from '@/audio/SoundScape'
 import { useHa } from '@/ha/store'
 import { activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
+import { localEntity, useLocalDevices } from '@/model/localDevices'
 import { usePlacement } from '@/model/placement'
 import type { HassEntity } from '@/ha/types'
 import type { Item, Level, Room } from '@/model/types'
@@ -489,12 +490,14 @@ function RoomLightSync({ night, real }: { night: boolean; real: RealSun | null }
   // A flat's street lamps and garden lights are down on the street (model/apartment.ts)
   const street = useLayout((s) => streetFloors(s.layout, activeLevel(s)) * FLOOR_H)
   const entities = useHa((s) => s.entities)
+  // Unbound items switched on here (model/localDevices.ts)
+  const local = useLocalDevices((s) => s.on)
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => {
     const sky = real && !night ? { level: real.level, sun: real.dir, strength: real.strength } : undefined
-    setRoomLights(level ? computeRoomLights(level, entities, night, sky, street) : [])
+    setRoomLights(level ? computeRoomLights(level, entities, night, sky, street, local) : [])
     invalidate()
-  }, [level, entities, night, real, street, invalidate])
+  }, [level, entities, night, real, street, local, invalidate])
   return null
 }
 
@@ -521,6 +524,7 @@ function Levels({ night }: { night: boolean }) {
   const lower = useView((s) => s.lowerFloors)
   const fps = useView((s) => s.fps)
   const entities = useHa((s) => s.entities)
+  const local = useLocalDevices((s) => s.on)
   if (!layout || !level) return null
   const e0 = level.elevation ?? 0
   const shown = layout.levels.filter((l) => {
@@ -543,7 +547,7 @@ function Levels({ night }: { night: boolean }) {
               <ItemNode
                 key={it.id}
                 item={it}
-                entity={it.entityId ? entities[it.entityId] : undefined}
+                entity={it.entityId ? entities[it.entityId] : localEntity(it, local)}
                 related={relatedOf(it, entities)}
                 night={night}
                 levelId={l.id}

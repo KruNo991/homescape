@@ -11,6 +11,7 @@ import type { Item } from '@/model/types'
 import { AlarmBanner } from '@/ui/AlarmBanner'
 import { generateLayout } from '@/model/generate'
 import { activeLevel, useLayout } from '@/model/layoutStore'
+import { useLocalDevices } from '@/model/localDevices'
 import { floorPlanDebug, floorPlanWorkspaceActive, useFloorPlanActive } from '@/model/floorPlanActive'
 import { isApartment } from '@/model/apartment'
 import { usePlacement } from '@/model/placement'
@@ -529,6 +530,8 @@ export default function App() {
           })
         }),
       roomLights: () => import('@/scene/roomLights').then((m) => m.lastRoomLights()),
+      // Unbound items switched on here (model/localDevices.ts)
+      localDevices: () => useLocalDevices.getState().on,
       lighting: () => import('@/scene/sun').then((m) => ({ ...m.lightDebug })),
       people: () => import('@/scene/People').then((m) => JSON.parse(JSON.stringify(m.peopleDebug))),
       bins: () => import('@/scene/bins').then((m) => ({ ...m.binsDebug })),

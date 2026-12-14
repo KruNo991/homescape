@@ -10,6 +10,7 @@ import type { HassEntity } from '@/ha/types'
 import { toggle } from '@/ha/actions'
 import { t } from '@/i18n'
 import { isBound } from '@/model/bindings'
+import { localDomain, toggleLocal } from '@/model/localDevices'
 import { CATALOG, isLightKind, sizeOf, SOLAR_LIGHT } from '@/model/catalog'
 import { backOnWall, doorSides, HALF_WALL_H, isAperture, isOutdoor, openingOnHalfWall, snap, wallSnap } from '@/model/geometry'
 import { activeLevel, useLayout } from '@/model/layoutStore'
@@ -88,9 +89,10 @@ function ItemNodeImpl({ item, entity, related, night, levelId, still = false, dr
   const free = useLayout((s) => FREESTANDING.includes(item.kind) && !backOnWall(lvOf(s)?.rooms ?? [], item, stairsWallRuns(lvOf(s)?.items ?? [])))
   const edit = useLayout((s) => s.mode === 'edit') && !still
   // In view mode only linked (controllable) items are clickable
-  // Cabinets and drawers are clickable in view mode too: opens and closes the door (scene/bins.ts)
+  // Cabinets and drawers are clickable in view mode too: opens and closes the door (scene/bins.ts), and so is an unbound
+  // light, plug, fan, TV or cover: it switches on and off here only (model/localDevices.ts)
   const opensKind = OPENS(item.kind)
-  const interactive = !still && (edit || isBound(item) || opensKind)
+  const interactive = !still && (edit || isBound(item) || opensKind || localDomain(item) !== null)
   // In first person walk mode the item under the crosshair is highlighted
   const aimed = useFps((s) => s.aim?.itemId === item.id)
   const hingeRight = item.hinge === 'right'
@@ -299,6 +301,7 @@ function ItemNodeImpl({ item, entity, related, night, levelId, still = false, dr
             return
           }
           if (s.mode === 'view' && opens) return useBins.getState().toggle(item.id)
+          if (s.mode === 'view' && localDomain(item)) return toggleLocal(item)
           // On touch in view mode a tap toggles the item directly; the pill stays for a few seconds with "Details".
           // A mouse click does the same on the demo home's locally simulated devices; in other homes a click opens the detail
           // card (so a real device is not toggled by accident)
