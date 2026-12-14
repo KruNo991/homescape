@@ -1682,9 +1682,17 @@ await p.evaluate(() => window.__homescape.select(null))
   const sofa = L.items.find((i) => i.kind === 'sofa')
   const onSofa = sofa && pp.plan.spots.find((x) => x.pose === 'sit' && Math.hypot(x.x - sofa.x, x.z - sofa.z) < 1.1)
   ok(!sofa || (onSofa && Math.abs(onSofa.y - (sofa.y ?? 0) - 0.48) < 0.01 && onSofa.lean > 0), `Someone sitting on the sofa is on top of the cushion, not sunk into it (seat ${onSofa ? onSofa.y : 'none'} m)`)
-  await p.waitForTimeout(9000)
-  pp = await p.evaluate(() => window.__homescape.people())
-  ok(pp.persons.length === 3 && pp.persons.filter((x) => !x.walking).length >= 1, `People are in the scene and walking to their places (${pp.persons.map((x) => `${x.pose}${x.walking ? '*' : ''}`).join(', ')})`)
+  // Waits for the first one to arrive instead of a fixed time. The newcomer comes in through the front door and the others
+  // set off from wherever the daily routine and the alarm test above left them: the nearest of them can have 0 to 14 m to
+  // walk (11 m from the front door to the kitchen), up to 12 s at 1.25 m/s; longer when the headless browser draws under
+  // 10 frames per second (a frame moves them at most 0.1 s) or the plan changes on the way (the demo pulses a sensor every
+  // 14 s, the plan's clock ticks every 15 s)
+  const walkStart = Date.now()
+  do {
+    await p.waitForTimeout(250)
+    pp = await p.evaluate(() => window.__homescape.people())
+  } while (!(pp.persons.length === 3 && pp.persons.some((x) => !x.walking)) && Date.now() - walkStart < 30_000)
+  ok(pp.persons.length === 3 && pp.persons.filter((x) => !x.walking).length >= 1, `People are in the scene and walking to their places (${pp.persons.map((x) => `${x.pose}${x.walking ? '*' : ''}`).join(', ')} after ${((Date.now() - walkStart) / 1000).toFixed(1)} s)`)
   await p.evaluate(() => window.__homescape.setEntity({ entity_id: 'alarm_control_panel.house_alarm', state: 'armed_night', attributes: { friendly_name: 'Home Alarm', supported_features: 14 } }))
   await p.evaluate(() => {
     for (let k = 0; k < 3; k++) window.__homescape.setEntity({ entity_id: `binary_sensor.t_motion_${k}`, state: 'off', attributes: { device_class: 'motion' }, last_changed: '2020-01-01T00:00:00Z' })
@@ -1754,11 +1762,16 @@ await p.evaluate(() => window.__homescape.select(null))
       chair: { id: s.addItem('chair', 81.5, 1.25, Math.PI), x: 81.5, z: 1.25 },
     }
   })
-  await p.waitForTimeout(300)
-  pp = await p.evaluate(() => window.__homescape.people())
-  const atPc = pp.plan.spots.filter((x) => x.roomId === pc.room)
-  const seated = atPc.length === 1 && atPc[0].pose === 'sit' && Math.hypot(atPc[0].x - pc.chair.x, atPc[0].z - pc.chair.z) < 0.1
-  const pcCount = pp.plan.count
+  // The demo pulses a sensor every 14 s, which can count one more person for a while: wait for the plan to settle
+  const pcStart = Date.now()
+  let atPc, seated, pcCount
+  do {
+    await p.waitForTimeout(300)
+    pp = await p.evaluate(() => window.__homescape.people())
+    atPc = pp.plan.spots.filter((x) => x.roomId === pc.room)
+    seated = atPc.length === 1 && atPc[0].pose === 'sit' && Math.hypot(atPc[0].x - pc.chair.x, atPc[0].z - pc.chair.z) < 0.1
+    pcCount = pp.plan.count
+  } while (!(seated && pcCount === 2) && Date.now() - pcStart < 16_000)
   await p.evaluate(() => {
     for (const id of ['binary_sensor.t_mac', 'binary_sensor.t_windows']) window.__homescape.setEntity({ entity_id: id, state: 'off', attributes: { device_class: 'connectivity' } })
   })
