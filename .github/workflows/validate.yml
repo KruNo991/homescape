@@ -20,5 +20,6 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Checks for the HACS default list (brand images, topics): not needed as a custom repository
-          ignore: brands topics
+          # Checks for the HACS default list (brand images, topics, issues turned on): not needed as a custom repository,
+          # and forks have issues off by default
+          ignore: brands topics issues
