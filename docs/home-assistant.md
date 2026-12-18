@@ -42,8 +42,8 @@ For installations without apps (Container, Core) that have [HACS](https://hacs.x
    **Integration** and close the dialog.
 2. Search HACS for **Homescape**, open it and select **Download**.
 3. Restart Home Assistant.
-4. Go to **Settings > Devices & services > Add integration**, search for **Homescape** and confirm. **Homescape** appears
-   in the sidebar.
+4. Go to **Settings > Devices & services > Add integration**, search for **Homescape** and confirm. **Homescape**
+   appears in the sidebar.
 
 HACS downloads `homescape.zip` from the latest release: the integration (`custom_components/homescape/`) with the built
 web app in its `www/` folder. The integration serves the app at `/homescape_files/` and adds the sidebar panel; removing

@@ -1,7 +1,7 @@
 {
   "domain": "homescape",
   "name": "Homescape",
-  "codeowners": [],
+  "codeowners": ["@muratozturkdev"],
   "config_flow": true,
   "dependencies": ["frontend", "http"],
   "documentation": "https://github.com/muratozturkdev/homescape/blob/main/docs/home-assistant.md",

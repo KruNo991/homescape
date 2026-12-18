@@ -144,8 +144,8 @@ user's action matters.
   or updated, so what is pushed to `main` reaches its users only with the next release. The demo site builds `main`.
 - Before a release: CI is green on `main` and `npm run check` passes against the dev server.
 - Raise the version in `package.json`, `homescape/config.yaml` and `custom_components/homescape/manifest.json` (Home
-  Assistant offers an update only when this version changes), set `HOMESCAPE_REF` in `homescape/Dockerfile` to the new tag and add the notes to
-  `homescape/CHANGELOG.md`.
+  Assistant offers an update only when this version changes), set `HOMESCAPE_REF` in `homescape/Dockerfile` to the new
+  tag and add the notes to `homescape/CHANGELOG.md`.
 - Tag `vX.Y.Z` (annotated) on that commit and push the tag before `main` (the app must never point to a missing tag),
   then publish a GitHub release with the notes and
   `homescape-X.Y.Z-www.zip`: the contents of `dist/` built from the tag, for installs without apps.
